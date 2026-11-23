@@ -29,7 +29,7 @@ Nicht abgedeckt: Cisco-Produkte (keine Container) und die übrigen Oracle-Produk
 chmod +x vuln-scanner.py
 ./vuln-scanner.py                                # Default-Roots + laufende Container
 ./vuln-scanner.py /data/docker-containers        # eigener Root + laufende Container
-./vuln-scanner.py --docker                       # nur laufende Container und deren Compose-Projekte
+./vuln-scanner.py --docker                       # nur laufende Container, kein Dateisystemscan
 ./vuln-scanner.py ~/SourceCode/meinrepo -v --no-docker
 ./vuln-scanner.py --json > report.json
 ./vuln-scanner.py --json | jq '.findings[] | select(.status=="AFFECTED" or .status=="EOL")'
@@ -39,9 +39,9 @@ chmod +x vuln-scanner.py
 |--------|-----------|
 | `paths …` | Roots bzw. einzelne Repos. Ohne Angabe `~/SourceCode` und `/data/docker-containers`, soweit vorhanden. |
 | `--no-docker` | Laufende Container nicht prüfen (nur statische Analyse). |
-| `--docker` | Ohne Pfade: nur laufende Container und deren Compose-Verzeichnisse prüfen. |
+| `--docker` | Ohne Pfade: ausschliesslich laufende Container prüfen, kein Dateisystemscan. |
 | `--docker-bin X` | Alternatives Container-CLI, z. B. `podman`. |
-| `--deep` | Auch `node_modules/`, `vendor/`, `.venv/` usw. durchsuchen. |
+| `--deep` | Auch `node_modules/`, `vendor/`, `.venv/` usw. durchsuchen; Daten-/Volume-Verzeichnisse bleiben ausgeschlossen. |
 | `--max-depth N` | Maximale Verzeichnistiefe pro Repo (Default 8). |
 | `-v`, `--verbose` | Auch `OK`-Befunde und saubere Repos/Container (`CLEAN`) zeigen. |
 | `--json` | JSON auf stdout. |
@@ -76,7 +76,11 @@ In jedem **laufenden** Container wird per `docker exec -i … sh` ein Probe-Scri
 - **Java4Shell**: Architektur, CPU-Flag `avx512vbmi` und ob `-XX:-UseBASE64Intrinsics` gesetzt ist. Ungepatchtes Java auf ARM oder ohne `avx512vbmi` wird `INFO`, mit Mitigation `REVIEW`, sonst `AFFECTED`.
 - Python-Brotli und Distro-`libbrotli`
 
-Pro Container erscheinen Image, Compose-Verzeichnis und veröffentlichte Ports. Compose-Verzeichnisse laufender Container, die ausserhalb der angegebenen Roots liegen, werden automatisch statisch mitgescannt. Container ohne Shell (distroless) werden über die Image-Umgebungsvariablen und den Image-Tag bewertet.
+Pro Container erscheinen Image, Compose-Verzeichnis und veröffentlichte Ports. Compose-Verzeichnisse laufender Container, die ausserhalb der angegebenen Roots liegen, werden automatisch statisch mitgescannt (nicht bei `--docker` ohne Pfade). Container ohne Shell (distroless) werden über die Image-Umgebungsvariablen und den Image-Tag bewertet.
+
+## Berechtigungen und Volume-Verzeichnisse
+
+Verzeichnisse wie `volumes/`, `storage/`, `data/`, `db/`, `database/` und `backups/` werden nicht rekursiv untersucht. Unlesbare Verzeichnisse werden mit `WARN` auf stderr übersprungen und beenden den Scan nicht. Den statischen Scan normalerweise **ohne sudo** ausführen; die Laufzeit-Analyse braucht die üblichen Docker-Berechtigungen.
 
 ## Status und Exit-Codes
 

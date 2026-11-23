@@ -30,10 +30,12 @@ Laufzeit-Analyse (Default, abschaltbar mit --no-docker): fuehrt in jedem laufend
 Container ein Probe-Script aus (php/nginx/java/ruby/node/bun -v, Paketlisten,
 NGINX-Konfig auf HTTP/2, HTTP/3, Mail; CPU-Flags und JVM-Mitigation fuer Java4Shell).
 Compose-Verzeichnisse laufender Container ausserhalb der Roots werden mitgescannt.
+`--docker` ohne Pfade prueft ausschliesslich die Container (kein Dateisystemscan).
 
 Beispiele:
   ./vuln-scanner.py                               # Default-Roots + laufende Container
   ./vuln-scanner.py /data/docker-containers
+  ./vuln-scanner.py --docker                      # nur laufende Container
   ./vuln-scanner.py ~/SourceCode/meinrepo -v --no-docker
   ./vuln-scanner.py --json > report.json
   ./vuln-scanner.py --advisories                  # hinterlegte Advisories anzeigen
@@ -141,7 +143,9 @@ ORDER = {AFFECTED: 0, EOL: 1, UNPINNED: 2, REVIEW: 3, INFO: 4, OK: 5}
 
 DEFAULT_ROOTS = ["~/SourceCode", "/data/docker-containers"]
 
-SKIP_DIRS = {"__pycache__", ".git", "dist", "coverage", "uploads", "cache", "logs"}
+SKIP_DIRS = {"__pycache__", ".git", "dist", "coverage", "uploads", "cache", "logs",
+             # Daten-/Volume-Verzeichnisse: oft riesig und nicht lesbar
+             "volumes", "volume", "data", "db", "database", "storage", "backups"}
 DEEP_DIRS = {"node_modules", "vendor", "venv", "env", ".venv", "bower_components", "site-packages"}
 
 UNIT_MARKERS = re.compile(
@@ -821,7 +825,11 @@ def scan_brotli_binary(unit, path, fname):
 
 def walk(root, deep, max_depth):
     base = root.rstrip(os.sep).count(os.sep)
-    for dirpath, dirnames, filenames in os.walk(root):
+
+    def on_error(exc):
+        sys.stderr.write("WARN: Verzeichnis uebersprungen: %s\n" % exc)
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=on_error):
         depth = dirpath.rstrip(os.sep).count(os.sep) - base
         keep = []
         for d in dirnames:
@@ -1336,8 +1344,8 @@ def main():
     ap.add_argument("paths", nargs="*", help="Roots (Unterordner = Repos/Container) oder einzelnes Repo. "
                                              "Default: %s" % ", ".join(DEFAULT_ROOTS))
     ap.add_argument("--no-docker", action="store_true", help="laufende Container nicht pruefen")
-    ap.add_argument("--docker", action="store_true", help="nur laufende Container pruefen, wenn keine Pfade "
-                                                          "angegeben sind (sonst Default-Verhalten)")
+    ap.add_argument("--docker", action="store_true", help="ohne Pfade: ausschliesslich laufende Container "
+                                                          "pruefen, kein Dateisystemscan")
     ap.add_argument("--docker-bin", default="docker", help="z.B. 'podman'")
     ap.add_argument("--deep", action="store_true", help="auch node_modules/, vendor/, .venv/ durchsuchen")
     ap.add_argument("--max-depth", type=int, default=8, help="max. Verzeichnistiefe pro Repo (Default 8)")
@@ -1375,7 +1383,7 @@ def main():
     if not a.no_docker:
         containers, dirs = docker_runtime(a.docker_bin)
         extra = []
-        for d in dirs:
+        for d in (dirs if roots else []):   # --docker allein: kein Dateisystemscan
             d = os.path.abspath(d)
             if os.path.isdir(d) and not any(d == s or d.startswith(s.rstrip(os.sep) + os.sep) for s in scanned):
                 u = Unit(os.path.basename(d) or d, d)
