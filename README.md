@@ -12,8 +12,7 @@ Die Tools sind bewusst schlank gehalten:
 
 | Tool | Zweck |
 |------|-------|
-| [2shell-detector](2shell-detector/) | Findet verwundbare PHP-, Node.js-, Bun- und Brotli-Versionen (PHP2Shell, CVE-2026-109618/-109619; Node2Shell/HTTP2Shell, CVE-2026-111497) in Repos und laufenden Docker-Containern. |
-| [php-nginx-detector](php-nginx-detector/) | Prüft PHP-/NGINX-Sicherheitsreleases in Dockerfiles, Compose-Dateien und optional laufenden Containern; JSON-Ausgabe für `jq`, Distro-Backports als `REVIEW`. |
+| [vuln-scanner](vuln-scanner/) | Prüft Repos, Compose-Projekte und laufende Docker-Container auf die aktuellen Runtime-Lücken: PHP (PHP2Shell, Releases vom 19.11.), Node.js/Bun/Brotli (Node2Shell, Release vom 11.11.), NGINX (18.11.), Java/Keycloak (Java4Shell), Ruby (Ruby2Shell) und Oracle CPU. Ersetzt `2shell-detector` und `php-nginx-detector`. |
 
 Jedes Tool liegt in einem eigenen Ordner mit eigenem README (Verwendung, Optionen, Beispielausgabe).
 
